@@ -21,7 +21,7 @@ Phase 6). There is no account, no backend and no analytics on your data.
 | 2 | Financial data model, calculation rules, storage abstraction | ✅ |
 | 3 | Responsive dashboard, navigation, transactions, budgets, savings goals | ✅ |
 | 4 | Interactive charts, monthly & annual reports | ✅ |
-| 5 | Local persistence hardening, import/export, backup/restore | 🚧 data & privacy screen done (JSON backup, CSV, demo data, erase) |
+| 5 | Local persistence hardening, import/export, backup/restore | ✅ previewed backup restore, CSV dedupe, offline shell |
 | 6 | Google OAuth + Google Sheets sync | ⏳ not started (by request) |
 | 7 | Testing, accessibility, responsive polish, docs | 🚧 ongoing |
 
@@ -83,12 +83,16 @@ src/
 │   ├── date.ts        # Timezone-safe calendar + month arithmetic
 │   ├── money.ts       # Rounding, currency formatting (₹), safe maths
 │   ├── id.ts          # Stable, opaque ID generation
+│   ├── download.ts    # Blob download helper for backups/CSV
+│   ├── prefs.ts       # Tiny localStorage preferences (never financial data)
 │   └── utils.ts       # cn(), misc
 ├── data/              # Persistence — the only layer that touches storage
 │   ├── db.ts          # Dexie / IndexedDB schema
 │   ├── repositories.ts# Typed CRUD per entity
-│   ├── backup.ts      # Export / preview / import / erase
-│   ├── csv.ts         # CSV import & export
+│   ├── backup.ts      # Export / validate / preview / import / erase
+│   ├── csv.ts         # Pure CSV parse & serialise
+│   ├── csv-import.ts  # DB-aware preview, dedupe and atomic CSV writes
+│   ├── table-meta.ts  # Human labels for backup tables
 │   ├── demo.ts        # Optional, clearly-labelled, removable demo data
 │   └── storage/       # StorageAdapter abstraction (local now, Sheets later)
 ├── state/             # Zustand stores + Dexie live-query hooks
@@ -96,6 +100,9 @@ src/
 ├── pages/             # Route-level screens
 └── test/              # Vitest setup
 ```
+
+`public/sw.js` is a dependency-free service worker that caches the app shell in production builds,
+and `public/manifest.webmanifest` makes the app installable. Vite copies both verbatim.
 
 **Separation of concerns:** UI components never talk to Dexie or the network directly. Pages
 depend on hooks in `state/`, hooks depend on `data/repositories`, and all arithmetic comes from
@@ -116,12 +123,24 @@ adapter a drop-in replacement behind the same vocabulary.
 
 ### Data & privacy
 
-- **Local mode** uses IndexedDB (Dexie). `localStorage` is only used for small UI preferences.
+- **Local mode** uses IndexedDB (Dexie). `localStorage` is only used for small UI preferences
+  (for example the last backup timestamp) and never holds financial records.
 - Nothing is uploaded. There is no telemetry.
 - Local data lives in one browser profile on one device — the UI says so plainly, and provides
   JSON export/import plus CSV as a portable backup that is never locked into the app.
+- **Restoring a backup is previewed before it writes anything:** per-table incoming/current
+  counts, new vs. existing records, and conflicts are shown. Merge keeps local records and
+  resolves conflicts by newest `updatedAt`; Replace wipes first and requires an explicit
+  confirmation plus an optional pre-restore download.
+- **CSV import is previewed and atomic:** unreadable rows are listed with line numbers, unknown
+  categories can be created, and duplicates (same date, type, amount, category and description)
+  are detected against stored records and within the file. The user can choose to skip them.
+- **Offline:** production builds register a small service worker that caches the app shell, so
+  the already-local experience keeps working without a network connection. Development builds
+  do not register it.
 - Browser storage is **not** automatically encrypted; the app does not claim otherwise.
-- "Erase all local data" is available in Settings → Data.
+- "Erase all local data" is on the **Data & Storage** page and restores default categories,
+  payment methods and settings afterwards.
 
 ---
 
@@ -131,10 +150,14 @@ adapter a drop-in replacement behind the same vocabulary.
 npm test
 ```
 
-63 unit tests currently cover the calculation engine (monthly/annual aggregation, savings rate
-with zero income, negative savings, month/year boundaries, leap years, budget thresholds, goal
-progress, daily series, month-over-month comparison), currency rounding/formatting, timezone-safe
-date maths, and duplicate detection.
+99 tests across 7 files currently cover the calculation engine (monthly/annual aggregation,
+savings rate with zero income, negative savings, month/year boundaries, leap years, budget
+thresholds, goal progress, daily series, month-over-month comparison), currency
+rounding/formatting, timezone-safe date maths, duplicate detection, CSV parsing and
+round-tripping (header aliases, subcategories, missing categories, malformed rows), backup
+validation/preview/merge/replace, CSV import dedupe and id-collision safety, and IndexedDB
+persistence across a database close/reopen. Database-backed integration tests use
+`fake-indexeddb`, so `npm test` needs no browser.
 
 ---
 

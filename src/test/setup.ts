@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import "@testing-library/jest-dom/vitest";
 
 // Charts (Recharts) rely on ResizeObserver, which jsdom does not implement.

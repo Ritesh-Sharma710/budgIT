@@ -32,8 +32,15 @@ import { currentMonthKey, currentYear } from "@/lib/date";
  * manual cache invalidation.
  */
 
-/** Stable fallback so consumers never see a `undefined` settings object. */
-const FALLBACK_SETTINGS: AppSettings = defaultSettings();
+/**
+ * Stable fallback so consumers never see an `undefined` settings object.
+ *
+ * Onboarding is treated as complete until the real record loads. Otherwise the
+ * welcome dialog flashes on every reload for people who already dismissed it.
+ * New users still see it as soon as the seeded settings (`onboardingCompleted:
+ * false`) arrive from IndexedDB.
+ */
+const FALLBACK_SETTINGS: AppSettings = { ...defaultSettings(), onboardingCompleted: true };
 
 export function useSettings(): AppSettings {
   return useLiveQuery(() => settingsRepo.get(), [], FALLBACK_SETTINGS) ?? FALLBACK_SETTINGS;
