@@ -4,9 +4,10 @@ A modern, privacy-first personal finance tracker. Record income and expenses, pl
 budgets, fund savings goals, and read your money back through interactive dashboards and
 monthly/annual reports.
 
-Everything is **local-first**: your financial data lives in your own browser (IndexedDB) and is
-never uploaded anywhere unless you explicitly choose the Google Sheets storage mode (coming in
-Phase 6). There is no account, no backend and no analytics on your data.
+Everything is **local-first**: your financial data lives in your own browser (IndexedDB) by
+default. You can optionally connect a Google Sheets spreadsheet that you own as a cloud mirror,
+using a free browser-only OAuth flow. There is no paid backend, no client secret and no analytics
+on your data.
 
 > The original product specification this project is built against lives in
 > [`docs/SPEC.md`](docs/SPEC.md).
@@ -22,10 +23,8 @@ Phase 6). There is no account, no backend and no analytics on your data.
 | 3 | Responsive dashboard, navigation, transactions, budgets, savings goals | ✅ |
 | 4 | Interactive charts, monthly & annual reports | ✅ |
 | 5 | Local persistence hardening, import/export, backup/restore | ✅ previewed backup restore, CSV dedupe, offline shell |
-| 6 | Google OAuth + Google Sheets sync | ⏳ not started (by request) |
+| 6 | Google OAuth + Google Sheets sync | ✅ user-owned Sheets mirror, migration preview, conflict handling |
 | 7 | Testing, accessibility, responsive polish, docs | 🚧 ongoing |
-
-Authentication is intentionally **not** implemented yet, per the project owner's instruction.
 
 ---
 
@@ -64,8 +63,16 @@ npm test           # run the unit test suite once
 npm run test:watch # watch mode
 ```
 
-No environment variables are required for local mode. Google Sheets credentials (Phase 6) will be
-documented here when implemented.
+No environment variables are required for local-only mode. Google Sheets sync is optional and
+needs a free Google OAuth client ID:
+
+```bash
+cp .env.example .env.local
+# then set VITE_GOOGLE_CLIENT_ID=...
+```
+
+See **[docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md)** for the full Google Cloud setup, OAuth
+origins, spreadsheet schema, sync/conflict rules, privacy details and hosting checklist.
 
 ---
 
@@ -94,7 +101,15 @@ src/
 │   ├── csv-import.ts  # DB-aware preview, dedupe and atomic CSV writes
 │   ├── table-meta.ts  # Human labels for backup tables
 │   ├── demo.ts        # Optional, clearly-labelled, removable demo data
-│   └── storage/       # StorageAdapter abstraction (local now, Sheets later)
+│   └── storage/       # StorageAdapter abstraction (local + Google Sheets)
+├── google/            # Optional Google Sheets integration
+│   ├── auth.ts        # Google Identity Services token flow (no secret/backend)
+│   ├── client.ts      # Minimal Sheets/Drive REST client with retry + error mapping
+│   ├── schema.ts      # Worksheet schema, serialisation, header validation
+│   ├── merge.ts       # Pure merge, conflict and tombstone rules
+│   ├── sync.ts        # Remote read/write, structure setup, revision checks
+│   ├── service.ts     # Sign-in, migration, auto-sync, disconnect, erase
+│   └── connection.ts  # Non-sensitive connection metadata (never tokens)
 ├── state/             # Zustand stores + Dexie live-query hooks
 ├── components/        # ui/ (primitives), layout/, charts/, dashboard/, ...
 ├── pages/             # Route-level screens
@@ -106,8 +121,8 @@ and `public/manifest.webmanifest` makes the app installable. Vite copies both ve
 
 **Separation of concerns:** UI components never talk to Dexie or the network directly. Pages
 depend on hooks in `state/`, hooks depend on `data/repositories`, and all arithmetic comes from
-`domain/calculations`. That makes the numbers unit-testable and keeps a future Google Sheets
-adapter a drop-in replacement behind the same vocabulary.
+`domain/calculations`. Google Sheets is another `StorageAdapter` plus a sync engine, so the same
+vocabulary and tested calculations apply in both modes.
 
 ### Financial rules (implemented once, in `domain/calculations.ts`)
 
@@ -124,10 +139,24 @@ adapter a drop-in replacement behind the same vocabulary.
 ### Data & privacy
 
 - **Local mode** uses IndexedDB (Dexie). `localStorage` is only used for small UI preferences
-  (for example the last backup timestamp) and never holds financial records.
-- Nothing is uploaded. There is no telemetry.
+  (for example the last backup timestamp and non-sensitive Google connection metadata) and never
+  holds financial records or access tokens.
+- **No telemetry.** Nothing is sent to analytics or logging services.
 - Local data lives in one browser profile on one device — the UI says so plainly, and provides
   JSON export/import plus CSV as a portable backup that is never locked into the app.
+- **Optional Google Sheets mode** keeps a structured spreadsheet in the user's own Drive. It uses
+  Google Identity Services’ browser token model: no backend, no client secret, and the access token
+  is kept in memory only. The requested scopes are `openid`, `email`, `profile` and
+  `https://www.googleapis.com/auth/drive.file`; the app can only see spreadsheets it created (or
+  that the user explicitly picked).
+- **Sync is local-first and previewed.** IndexedDB remains the cache; writes happen locally first,
+  then a debounced sync reads the sheet, merges by `updatedAt`, applies changes and writes only
+  changed rows. Deletions use `_Deleted` tombstones, `_Meta.revision` prevents lost updates, and
+  transient failures retry with backoff. The connection dialog shows exact counts before the first
+  migration and requires explicit confirmation for replacement strategies.
+- **Disconnect** revokes Google access and keeps the spreadsheet and local data. **Erase all data**
+  in cloud mode clears the spreadsheet, erases the local database and disconnects; if the sheet
+  cannot be reached, nothing is erased.
 - **Restoring a backup is previewed before it writes anything:** per-table incoming/current
   counts, new vs. existing records, and conflicts are shown. Merge keeps local records and
   resolves conflicts by newest `updatedAt`; Replace wipes first and requires an explicit
@@ -139,8 +168,24 @@ adapter a drop-in replacement behind the same vocabulary.
   the already-local experience keeps working without a network connection. Development builds
   do not register it.
 - Browser storage is **not** automatically encrypted; the app does not claim otherwise.
-- "Erase all local data" is on the **Data & Storage** page and restores default categories,
-  payment methods and settings afterwards.
+- "Erase" on the **Data & Storage** page restores default categories, payment methods and settings
+  afterwards. In Google Sheets mode it also clears the connected spreadsheet and disconnects first.
+
+---
+
+## Hosting
+
+`npm run build` produces a fully static app in `dist/`. It can be hosted for free on Vercel,
+Netlify, Cloudflare Pages, GitHub Pages or any static file host.
+
+1. Set `VITE_GOOGLE_CLIENT_ID` in the host's environment settings (optional; omit it for
+   local-only mode).
+2. Configure an SPA fallback so every route serves `index.html`.
+3. Serve over HTTPS.
+4. Add the exact production origin to the Google OAuth client's **Authorized JavaScript origins**.
+
+Detailed steps are in [docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md#9-hosting).
+
 
 ---
 
@@ -150,13 +195,19 @@ adapter a drop-in replacement behind the same vocabulary.
 npm test
 ```
 
-99 tests across 7 files currently cover the calculation engine (monthly/annual aggregation,
+150 tests across 13 files currently cover the calculation engine (monthly/annual aggregation,
 savings rate with zero income, negative savings, month/year boundaries, leap years, budget
 thresholds, goal progress, daily series, month-over-month comparison), currency
 rounding/formatting, timezone-safe date maths, duplicate detection, CSV parsing and
 round-tripping (header aliases, subcategories, missing categories, malformed rows), backup
 validation/preview/merge/replace, CSV import dedupe and id-collision safety, and IndexedDB
-persistence across a database close/reopen. Database-backed integration tests use
+persistence across a database close/reopen.
+
+The Google Sheets suite uses an injected fake transport and an in-memory local store, so it never
+calls Google and needs no credentials. It covers worksheet schema/header validation, serialisation
+round-trips, formula-safe RAW text, merge/conflict/tombstone rules, all three migration strategies,
+structure creation, incremental writes, revision conflicts, `Retry-After`/401 retry behaviour,
+error redaction and token-free connection metadata. Database-backed integration tests use
 `fake-indexeddb`, so `npm test` needs no browser.
 
 ---

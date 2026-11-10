@@ -451,12 +451,13 @@ export const recurringRepo = {
 /* -------------------------------------------------------------------------- */
 
 export const settingsRepo = {
+  /**
+   * Read-only by design. Live queries call this from a readonly transaction,
+   * so it must never write. `ensureSeeded()` owns creation of the default row;
+   * `patch()` persists a default if it is called before seeding.
+   */
   async get(): Promise<AppSettings> {
-    const found = await db.settings.get("app");
-    if (found) return found;
-    const created = defaultSettings();
-    await db.settings.put(created);
-    return created;
+    return (await db.settings.get("app")) ?? defaultSettings();
   },
 
   async patch(patch: Partial<AppSettings>): Promise<AppSettings> {
@@ -468,6 +469,15 @@ export const settingsRepo = {
 
   async put(settings: AppSettings): Promise<void> {
     await db.settings.put(settings);
+  },
+
+  /**
+   * Sync metadata is not a user edit. Updating it must not bump `updatedAt`,
+   * otherwise every sync would make this device's settings look newer than the
+   * spreadsheet's copy and trigger an endless write loop.
+   */
+  async setLastSyncedAt(at: string): Promise<void> {
+    await db.settings.update("app", { lastSyncedAt: at });
   },
 };
 

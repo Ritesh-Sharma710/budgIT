@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/app-shell";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,11 +13,14 @@ import { DataPage } from "@/pages/data";
 import { SettingsPage } from "@/pages/settings";
 import { NotFoundPage } from "@/pages/not-found";
 import { useBootstrap } from "@/state/bootstrap";
+import { startSyncWatcher } from "@/google/service";
 import { useThemeEffect } from "@/hooks/use-theme";
 
 export default function App() {
   useThemeEffect();
   useBootstrap();
+
+  useEffect(() => startSyncWatcher(), []);
 
   return (
     <TooltipProvider delayDuration={250}>

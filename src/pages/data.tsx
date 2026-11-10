@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   ArrowUpFromLine,
+  Cloud,
   CloudOff,
   Database,
   FileSpreadsheet,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { CsvImportDialog } from "@/components/data/csv-import-dialog";
+import { GoogleSheetsCard } from "@/components/data/google-sheets-card";
 import { JsonRestoreDialog } from "@/components/data/json-restore-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +30,7 @@ import { hasDemoData, installDemoData, removeDemoData } from "@/data/demo";
 import { ensureSeeded } from "@/data/repositories";
 import { getStorageAdapter } from "@/data/storage";
 import { TABLE_LABELS } from "@/data/table-meta";
+import { resetAfterErase } from "@/google/service";
 import { useCategories, usePaymentMethods, useSettings, useTransactions } from "@/state/hooks";
 import { formatDateTime, todayISO } from "@/lib/date";
 import { downloadText } from "@/lib/download";
@@ -43,6 +46,7 @@ function formatBytes(bytes: number): string {
 
 export function DataPage() {
   const settings = useSettings();
+  const cloudMode = settings.storageMode === "google-sheets";
   const adapter = getStorageAdapter(settings.storageMode);
   const transactions = useTransactions();
   const categories = useCategories(true);
@@ -213,12 +217,21 @@ export function DataPage() {
       await adapter.clearAll();
       await ensureSeeded();
       clearPrefs();
+      resetAfterErase();
       setLastBackupAt(null);
       setWipeConfirmOpen(false);
       await checkDemoStatus();
-      toast.success("All local data erased. Default settings and categories restored.");
+      toast.success(
+        cloudMode
+          ? "All data erased from this device and the connected spreadsheet. Google Sheets disconnected."
+          : "All local data erased. Default settings and categories restored.",
+      );
     } catch {
-      toast.error("Could not erase local data.");
+      toast.error(
+        cloudMode
+          ? "Could not finish erasing everything. Your local data is intact — reconnect Google Sheets and try again."
+          : "Could not erase local data.",
+      );
     }
   };
 
@@ -226,7 +239,7 @@ export function DataPage() {
     <div className="space-y-6">
       <PageHeader
         title="Data & Storage"
-        description="Everything stays in this browser profile. Back up regularly, and restore only files you trust."
+        description="Local-first by default. Back up regularly, connect Google Sheets if you want a cloud mirror, and restore only files you trust."
       />
 
       {/* Storage mode ------------------------------------------------------ */}
@@ -235,13 +248,14 @@ export function DataPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HardDrive className="size-5 text-primary" />
-              <CardTitle>Local-first storage</CardTitle>
+              <CardTitle>{cloudMode ? "Google Sheets + local cache" : "Local-first storage"}</CardTitle>
             </div>
-            <Badge variant="success">Active</Badge>
+            {cloudMode ? <Badge variant="info">Cloud mirror</Badge> : <Badge variant="success">Active</Badge>}
           </div>
           <CardDescription>
-            Income, expenses, budgets, goals and preferences are stored in IndexedDB on this
-            device. Nothing is uploaded to a server.
+            {cloudMode
+              ? "Records are cached in IndexedDB on this device and mirrored to a spreadsheet you own. Local reads stay fast and offline-capable."
+              : "Income, expenses, budgets, goals and preferences are stored in IndexedDB on this device. Nothing is uploaded to a server."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -282,12 +296,19 @@ export function DataPage() {
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-4">
               <div className="flex items-start gap-3">
-                <CloudOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                {cloudMode ? (
+                  <Cloud className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <CloudOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                )}
                 <div className="space-y-1 text-sm">
-                  <p className="font-medium text-foreground">No cloud sync yet</p>
+                  <p className="font-medium text-foreground">
+                    {cloudMode ? "Cloud mirror, local cache" : "Optional Google Sheets sync"}
+                  </p>
                   <p className="text-muted-foreground">
-                    Google Sheets sync arrives in Phase 6. Until then, local data lives only in this
-                    browser profile, so use a JSON backup to move it to another device.
+                    {cloudMode
+                      ? "The spreadsheet is the cloud copy. Access tokens stay in memory, and only the spreadsheet name and account email are saved on this device."
+                      : "Connect a spreadsheet you own from the card below. Local data remains the fast cache, so the app keeps working offline."}
                   </p>
                 </div>
               </div>
@@ -295,6 +316,8 @@ export function DataPage() {
           </div>
         </CardContent>
       </Card>
+
+      <GoogleSheetsCard />
 
       {/* Backup & restore -------------------------------------------------- */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -432,17 +455,18 @@ export function DataPage() {
         <CardHeader>
           <div className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="size-5" />
-            <CardTitle>Erase local data</CardTitle>
+            <CardTitle>{cloudMode ? "Erase all data" : "Erase local data"}</CardTitle>
           </div>
           <CardDescription>
-            Permanently delete every record from this browser and start again with the default
-            categories and payment methods.
+            {cloudMode
+              ? "Permanently delete every record from this browser and the connected spreadsheet, then disconnect Google Sheets. Default categories and payment methods are restored."
+              : "Permanently delete every record from this browser and start again with the default categories and payment methods."}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="destructive" size="sm" onClick={() => setWipeConfirmOpen(true)}>
             <Trash2 className="size-4" />
-            Erase all local data
+            {cloudMode ? "Erase all data" : "Erase all local data"}
           </Button>
         </CardContent>
       </Card>
@@ -450,8 +474,12 @@ export function DataPage() {
       <ConfirmDialog
         open={wipeConfirmOpen}
         onOpenChange={setWipeConfirmOpen}
-        title="Erase all local data?"
-        description="This permanently deletes every transaction, budget, goal, custom category and preference stored in this browser. Download a JSON backup first if you want to keep a copy."
+        title={cloudMode ? "Erase all data?" : "Erase all local data?"}
+        description={
+          cloudMode
+            ? "This permanently deletes every transaction, budget, goal, custom category and preference from this browser AND the connected Google spreadsheet, then disconnects Google Sheets. Nothing is erased if the spreadsheet cannot be reached. Download a JSON backup first if you want a copy."
+            : "This permanently deletes every transaction, budget, goal, custom category and preference stored in this browser. Download a JSON backup first if you want to keep a copy."
+        }
         confirmLabel="Erase everything"
         destructive
         onConfirm={handleWipeAll}

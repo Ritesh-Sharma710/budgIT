@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { HardDrive, PieChart } from "lucide-react";
 import { NAV_SECTIONS } from "./nav-items";
+import { SyncStatus } from "./sync-status";
 import { ThemeToggle } from "./theme-toggle";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/state/hooks";
@@ -59,10 +60,14 @@ export function SidebarFooter() {
   const { storageMode } = useSettings();
   return (
     <div className="flex items-center justify-between gap-2 border-t border-sidebar-border px-3 py-3">
-      <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-        <HardDrive className="size-3.5" />
-        {storageMode === "local" ? "On this device" : "Google Sheets"}
-      </span>
+      {storageMode === "local" ? (
+        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <HardDrive className="size-3.5" />
+          On this device
+        </span>
+      ) : (
+        <SyncStatus />
+      )}
       <ThemeToggle />
     </div>
   );

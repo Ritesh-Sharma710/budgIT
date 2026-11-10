@@ -42,7 +42,7 @@ export interface BackupPayload {
   data: BackupData;
 }
 
-const EMPTY_DATA: BackupData = {
+export const EMPTY_DATA: BackupData = {
   transactions: [],
   categories: [],
   paymentMethods: [],
