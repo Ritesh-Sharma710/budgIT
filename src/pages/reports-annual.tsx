@@ -73,11 +73,23 @@ export function AnnualReportPage() {
         description="Comprehensive review of annual cashflow, monthly trends, and long-term savings performance."
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="size-8" onClick={() => setYear(year - 1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              aria-label="Previous year"
+              onClick={() => setYear(year - 1)}
+            >
               <ChevronLeft className="size-4" />
             </Button>
             <span className="min-w-16 text-center font-semibold text-sm tabular-nums">{year}</span>
-            <Button variant="outline" size="icon" className="size-8" onClick={() => setYear(year + 1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              aria-label="Next year"
+              onClick={() => setYear(year + 1)}
+            >
               <ChevronRight className="size-4" />
             </Button>
           </div>

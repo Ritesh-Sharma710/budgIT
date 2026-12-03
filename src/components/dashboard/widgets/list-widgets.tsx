@@ -82,7 +82,12 @@ export function TopCategoriesWidget({ data }: WidgetProps) {
                 <span className="shrink-0 tabular-nums font-medium">{fmt.money(row.total)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Progress value={row.share} className="h-1.5 flex-1" indicatorClassName="bg-primary" />
+                <Progress
+                  value={row.share}
+                  aria-label={`${row.name} share of spending`}
+                  className="h-1.5 flex-1"
+                  indicatorClassName="bg-primary"
+                />
                 <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                   {row.share.toFixed(0)}%
                 </span>

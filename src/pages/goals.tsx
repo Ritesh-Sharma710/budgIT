@@ -17,7 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -28,6 +27,7 @@ import { useGoalContributions, useGoals } from "@/state/hooks";
 import { useFormat } from "@/state/format";
 import { formatDate, todayISO } from "@/lib/date";
 import { parseAmount } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 export function GoalsPage() {
   const fmt = useFormat();
@@ -265,16 +265,35 @@ export function GoalsPage() {
         />
       </div>
 
-      {/* Tabs */}
+      {/* Status filter */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-auto">
-          <TabsList>
-            <TabsTrigger value="active">Active ({goals.filter((g) => g.status === "active").length})</TabsTrigger>
-            <TabsTrigger value="completed">Completed ({goals.filter((g) => g.status === "completed").length})</TabsTrigger>
-            <TabsTrigger value="archived">Archived ({goals.filter((g) => g.status === "archived").length})</TabsTrigger>
-            <TabsTrigger value="all">All ({goals.length})</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div
+          role="group"
+          aria-label="Filter savings goals"
+          className="inline-flex w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground sm:w-auto"
+        >
+          {[
+            { value: "active", label: `Active (${goals.filter((g) => g.status === "active").length})` },
+            { value: "completed", label: `Completed (${goals.filter((g) => g.status === "completed").length})` },
+            { value: "archived", label: `Archived (${goals.filter((g) => g.status === "archived").length})` },
+            { value: "all", label: `All (${goals.length})` },
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={activeTab === item.value}
+              onClick={() => setActiveTab(item.value as typeof activeTab)}
+              className={cn(
+                "inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                activeTab === item.value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Goals Grid */}
@@ -331,6 +350,7 @@ export function GoalsPage() {
                     </div>
                     <Progress
                       value={progress.progress}
+                      aria-label={`${goal.name} progress`}
                       className="mt-2"
                       tone={
                         progress.status === "completed"
@@ -388,6 +408,7 @@ export function GoalsPage() {
                       variant="ghost"
                       size="icon"
                       className="size-8"
+                      aria-label={`Edit ${goal.name}`}
                       onClick={() => openEditDialog(goal)}
                     >
                       <Edit3 className="size-3.5" />
@@ -398,6 +419,7 @@ export function GoalsPage() {
                         size="icon"
                         className="size-8"
                         title="Archive"
+                        aria-label={`Archive ${goal.name}`}
                         onClick={() => handleToggleStatus(goal, "archived")}
                       >
                         <Archive className="size-3.5" />
@@ -408,6 +430,7 @@ export function GoalsPage() {
                         size="icon"
                         className="size-8"
                         title="Reactivate"
+                        aria-label={`Reactivate ${goal.name}`}
                         onClick={() => handleToggleStatus(goal, "active")}
                       >
                         <CheckCircle2 className="size-3.5" />
@@ -417,6 +440,7 @@ export function GoalsPage() {
                       variant="ghost"
                       size="icon"
                       className="size-8 text-destructive hover:text-destructive"
+                      aria-label={`Delete ${goal.name}`}
                       onClick={() => setDeleteGoalConfirm(goal)}
                     >
                       <Trash2 className="size-3.5" />

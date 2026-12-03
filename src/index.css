@@ -15,7 +15,7 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.02 160);
 
-  --primary: oklch(0.6 0.13 163);
+  --primary: oklch(0.5 0.13 163);
   --primary-foreground: oklch(0.99 0.01 160);
 
   --secondary: oklch(0.96 0.01 160);
@@ -27,21 +27,21 @@
   --accent: oklch(0.95 0.03 165);
   --accent-foreground: oklch(0.28 0.05 165);
 
-  --destructive: oklch(0.58 0.22 27);
+  --destructive: oklch(0.54 0.22 27);
   --destructive-foreground: oklch(0.99 0.01 30);
 
-  --success: oklch(0.62 0.14 155);
+  --success: oklch(0.48 0.14 155);
   --success-foreground: oklch(0.99 0.01 155);
 
   --warning: oklch(0.75 0.15 75);
   --warning-foreground: oklch(0.28 0.06 75);
 
-  --info: oklch(0.62 0.13 240);
+  --info: oklch(0.5 0.13 240);
   --info-foreground: oklch(0.99 0.01 240);
 
   --border: oklch(0.91 0.01 160);
   --input: oklch(0.91 0.01 160);
-  --ring: oklch(0.6 0.13 163);
+  --ring: oklch(0.5 0.13 163);
 
   --sidebar: oklch(0.985 0.008 160);
   --sidebar-foreground: oklch(0.24 0.02 160);
@@ -81,7 +81,7 @@
   --accent-foreground: oklch(0.96 0.01 160);
 
   --destructive: oklch(0.65 0.2 25);
-  --destructive-foreground: oklch(0.98 0.01 30);
+  --destructive-foreground: oklch(0.16 0.03 25);
 
   --success: oklch(0.72 0.15 155);
   --success-foreground: oklch(0.17 0.03 155);
@@ -179,6 +179,18 @@
   *:focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+
+  /*
+   * Applied for one frame while the theme is swapped. Without this, elements
+   * with `transition-colors` can be audited (or briefly seen) mid-transition
+   * between the light and dark palettes, producing misleading contrast.
+   */
+  html.no-theme-transition,
+  html.no-theme-transition *,
+  html.no-theme-transition *::before,
+  html.no-theme-transition *::after {
+    transition: none !important;
   }
 
   ::-webkit-scrollbar {

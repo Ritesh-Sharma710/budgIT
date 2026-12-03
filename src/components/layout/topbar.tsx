@@ -31,7 +31,7 @@ export function Topbar({ onAddTransaction }: { onAddTransaction: () => void }) {
         </div>
 
         <div className="hidden min-w-0 flex-col lg:flex">
-          <h1 className="truncate text-base font-semibold tracking-tight">{current?.label ?? "budgIT"}</h1>
+          <p className="truncate text-base font-semibold tracking-tight">{current?.label ?? "budgIT"}</p>
           {current?.description ? (
             <p className="truncate text-xs text-muted-foreground">{current.description}</p>
           ) : null}

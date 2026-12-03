@@ -24,7 +24,7 @@ on your data.
 | 4 | Interactive charts, monthly & annual reports | ✅ |
 | 5 | Local persistence hardening, import/export, backup/restore | ✅ previewed backup restore, CSV dedupe, offline shell |
 | 6 | Google OAuth + Google Sheets sync | ✅ user-owned Sheets mirror, migration preview, conflict handling |
-| 7 | Testing, accessibility, responsive polish, docs | 🚧 ongoing |
+| 7 | Testing, accessibility, responsive polish, deployment docs | ✅ |
 
 ---
 
@@ -46,7 +46,7 @@ on your data.
 
 ## Getting started
 
-Requires **Node 20.11+** (Node 24 recommended).
+Requires **Node 20.19+ or Node 22.12+** (Node 22 LTS recommended; Node 24 also works).
 
 ```bash
 npm install
@@ -56,11 +56,12 @@ npm run dev        # http://localhost:5173
 Other scripts:
 
 ```bash
-npm run build      # typecheck + production bundle
-npm run preview    # preview the production build
-npm run typecheck  # tsc project references, no emit
-npm test           # run the unit test suite once
-npm run test:watch # watch mode
+npm run build        # typecheck + production bundle + static-host extras
+npm run preview      # preview the production build
+npm run typecheck    # tsc project references, no emit
+npm test             # run the unit test suite once
+npm run test:watch   # watch mode
+npm run check:deploy # verify dist/ contains the deployment-critical files
 ```
 
 No environment variables are required for local-only mode. Google Sheets sync is optional and
@@ -117,7 +118,9 @@ src/
 ```
 
 `public/sw.js` is a dependency-free service worker that caches the app shell in production builds,
-and `public/manifest.webmanifest` makes the app installable. Vite copies both verbatim.
+and `public/manifest.webmanifest` (with PNG install icons) makes the app installable. Vite copies
+both verbatim. The build also emits `404.html`, `200.html` and `.nojekyll` for static hosts that
+need an SPA fallback.
 
 **Separation of concerns:** UI components never talk to Dexie or the network directly. Pages
 depend on hooks in `state/`, hooks depend on `data/repositories`, and all arithmetic comes from
@@ -173,18 +176,32 @@ vocabulary and tested calculations apply in both modes.
 
 ---
 
-## Hosting
+## Deployment
 
 `npm run build` produces a fully static app in `dist/`. It can be hosted for free on Vercel,
-Netlify, Cloudflare Pages, GitHub Pages or any static file host.
+Netlify, Cloudflare Pages or any static file host. Repository configs are included for all three:
+`vercel.json`, `netlify.toml`, `public/_redirects` and `public/_headers`.
 
-1. Set `VITE_GOOGLE_CLIENT_ID` in the host's environment settings (optional; omit it for
-   local-only mode).
-2. Configure an SPA fallback so every route serves `index.html`.
-3. Serve over HTTPS.
-4. Add the exact production origin to the Google OAuth client's **Authorized JavaScript origins**.
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run check:deploy
+npm run preview -- --port 4173 --strictPort
+```
 
-Detailed steps are in [docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md#9-hosting).
+Deploy only the generated `dist/` folder. Set `VITE_GOOGLE_CLIENT_ID` in the host's **build**
+environment if you want Sheets sync (optional; omit it for local-only mode), serve over HTTPS,
+and add the exact production origin to the Google OAuth client's **Authorized JavaScript
+origins**.
+
+- **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** — build commands, Vercel/Netlify/Cloudflare
+  steps, headers, caching, rollback and post-deploy checklist.
+- **[docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md)** — Google Cloud setup and sync model.
+
+> GitHub Pages project sites need a custom base path; use a custom domain or one of the three
+> hosts above for the default build.
 
 
 ---
@@ -209,6 +226,16 @@ round-trips, formula-safe RAW text, merge/conflict/tombstone rules, all three mi
 structure creation, incremental writes, revision conflicts, `Retry-After`/401 retry behaviour,
 error redaction and token-free connection metadata. Database-backed integration tests use
 `fake-indexeddb`, so `npm test` needs no browser.
+
+The production preview is audited with Lighthouse as part of the Phase 7 polish. Every route
+(dashboard, transactions, budgets, goals, monthly/annual reports, data and settings, plus the
+404 page) scores **100 Accessibility, 100 Best Practices and 100 SEO in both light and dark
+themes** (no performance benchmark is claimed). The audit covers heading order, accessible names,
+landmarks, colour contrast, colour-independent labels, the PWA manifest and a valid `robots.txt`.
+Re-run it against the deployed URL after changing the shell.
+
+`.github/workflows/ci.yml` runs typecheck, tests, build and the deployment artifact check on every
+push to `main` and every pull request.
 
 ---
 

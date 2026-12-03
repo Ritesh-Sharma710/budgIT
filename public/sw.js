@@ -8,8 +8,17 @@
  *
  * Bump CACHE_VERSION when the shell changes so old entries are evicted.
  */
-const CACHE_VERSION = "budgit-shell-v1";
-const PRECACHE = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];
+const CACHE_VERSION = "budgit-shell-v2";
+const PRECACHE = [
+  "/",
+  "/index.html",
+  "/favicon.svg",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

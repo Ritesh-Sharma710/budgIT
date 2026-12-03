@@ -1,0 +1,10 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA fallback, security and cache headers are also provided in
+# public/_redirects and public/_headers so the same files work on Cloudflare
+# Pages. Netlify reads both from the publish directory.

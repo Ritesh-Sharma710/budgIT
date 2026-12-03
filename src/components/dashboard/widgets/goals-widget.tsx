@@ -54,7 +54,12 @@ export function FinancialGoalsWidget({ data }: WidgetProps) {
                     {meta.label}
                   </Badge>
                 </div>
-                <Progress value={progress.progress} className="h-2" indicatorClassName={cn(progress.progress >= 100 ? "bg-success" : "bg-primary")} />
+                <Progress
+                  value={progress.progress}
+                  aria-label={`${progress.goal.name} progress`}
+                  className="h-2"
+                  indicatorClassName={cn(progress.progress >= 100 ? "bg-success" : "bg-primary")}
+                />
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span className="tabular-nums">
                     {fmt.money(progress.saved)} / {fmt.money(progress.goal.targetAmount)}

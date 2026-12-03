@@ -60,6 +60,7 @@ export function BudgetProgressWidget({ data }: WidgetProps) {
               </div>
               <Progress
                 value={Math.min(budgetEvaluation.overallUtilization, 100)}
+                aria-label="Overall budget utilisation"
                 className="mt-2 h-2"
                 indicatorClassName={cn(budgetEvaluation.overallUtilization >= 100 ? "bg-destructive" : budgetEvaluation.overallUtilization >= 90 ? "bg-warning" : "bg-primary")}
               />
@@ -78,7 +79,12 @@ export function BudgetProgressWidget({ data }: WidgetProps) {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Progress value={Math.min(line.utilization, 100)} className="h-1.5 flex-1" indicatorClassName={tone.bar} />
+                    <Progress
+                      value={Math.min(line.utilization, 100)}
+                      aria-label={`${line.categoryName} budget utilisation`}
+                      className="h-1.5 flex-1"
+                      indicatorClassName={tone.bar}
+                    />
                     <Badge variant={tone.variant} className="shrink-0 tabular-nums">
                       {line.utilization === Infinity ? "—" : fmt.percent(line.utilization, 0)}
                     </Badge>

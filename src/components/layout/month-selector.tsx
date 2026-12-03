@@ -40,7 +40,7 @@ export function MonthSelector({ className }: { className?: string }) {
         type="button"
         onClick={openPicker}
         className="min-w-28 rounded-md px-2 py-1 text-sm font-medium tabular-nums hover:bg-accent sm:min-w-32"
-        aria-label={`Selected month: ${monthLabel(selectedMonth)}. Change month`}
+        aria-label={`${monthLabel(selectedMonth, { short: true })} — selected month. Change month`}
       >
         {monthLabel(selectedMonth, { short: true })}
       </button>

@@ -157,7 +157,12 @@ export function ExpenseOverviewWidget({ data }: WidgetProps) {
                 <span className="truncate">{row.name}</span>
                 <span className="tabular-nums text-muted-foreground">{fmt.money(row.total)}</span>
               </div>
-              <Progress value={row.share} className="h-1.5" indicatorClassName="bg-chart-5" />
+              <Progress
+                value={row.share}
+                aria-label={`${row.name} share of expenses`}
+                className="h-1.5"
+                indicatorClassName="bg-chart-5"
+              />
             </div>
           ))
         )}

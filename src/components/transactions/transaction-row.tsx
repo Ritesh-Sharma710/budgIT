@@ -30,8 +30,8 @@ export function TransactionRow({ transaction, category, paymentMethod, onEdit, o
   return (
     <div className={cn("flex items-center gap-3 py-2.5", className)}>
       <span
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold"
-        style={{ backgroundColor: `${category?.color ?? "#64748b"}22`, color: category?.color ?? "#64748b" }}
+        className="grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold text-foreground"
+        style={{ backgroundColor: `${category?.color ?? "#64748b"}22` }}
         aria-hidden
       >
         {category?.name?.slice(0, 2).toUpperCase() ?? "??"}

@@ -266,6 +266,7 @@ export function BudgetsPage() {
                         <div className="space-y-1">
                           <Progress
                             value={Math.min(cat.utilization, 100)}
+                            aria-label={`${cat.categoryName} budget utilisation`}
                             tone={isOver ? "destructive" : cat.status === "warning" || cat.status === "critical" ? "warning" : "default"}
                           />
                           <div className="flex justify-between text-xs text-muted-foreground">

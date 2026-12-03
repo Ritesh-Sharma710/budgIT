@@ -25,6 +25,7 @@ export const Progress = React.forwardRef<
     className={cn("relative h-2 w-full overflow-hidden rounded-full bg-muted", className)}
     value={value}
     {...props}
+    aria-label={props["aria-label"] ?? "Progress"}
   >
     <ProgressPrimitive.Indicator
       className={cn("h-full w-full flex-1 rounded-full transition-all", toneStyles[tone], indicatorClassName)}

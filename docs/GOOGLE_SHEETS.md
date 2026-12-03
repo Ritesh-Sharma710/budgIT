@@ -12,8 +12,8 @@ If you do not configure Google, the app still works completely in local-only mod
 
 - A Google account.
 - A Google Cloud project (the free tier is enough).
-- A static HTTPS host for production (Vercel, Netlify, Cloudflare Pages, GitHub Pages, or any
-  static file host). `localhost` works for development.
+- A static HTTPS host for production (Vercel, Netlify, Cloudflare Pages, or any static file host).
+  `localhost` works for development.
 
 You do **not** need a paid server, a database, a client secret, or a refresh-token service.
 
@@ -198,23 +198,31 @@ Rules:
 The app is a static single-page app:
 
 ```bash
-npm install
+npm ci
+npm run typecheck
+npm test
 npm run build
+npm run check:deploy
 ```
 
-Deploy the generated `dist/` folder to any free static host:
+Deploy only the generated `dist/` folder. Repository configs are included for the main free hosts:
 
-- **Vercel**: import the repository; build `npm run build`; output `dist`. Add
+- **Vercel**: `vercel.json`; build `npm run build`; output `dist`. Add
   `VITE_GOOGLE_CLIENT_ID` in Project Settings → Environment Variables.
-- **Netlify**: build `npm run build`; publish `dist`. Add the env var in Site settings.
-- **Cloudflare Pages**: build `npm run build`; output `dist`. Add the env var in Settings.
+- **Netlify**: `netlify.toml`; build `npm run build`; publish `dist`. Add the env var in Site
+  settings.
+- **Cloudflare Pages**: build `npm run build`; output `dist`; add the env var in Settings.
+  `public/_redirects` and `public/_headers` are copied into the build.
 - **Any static host**: upload `dist/`; configure an SPA fallback to `index.html` and HTTPS.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the full command list, host steps, security headers,
+caching, rollback and post-deploy checklist.
 
 Then add the exact production origin (scheme + host, no trailing slash, no path) to the OAuth
 client’s **Authorized JavaScript origins**. `origin_mismatch` means this step is missing or the
 origin does not match exactly.
 
-`npm run preview` runs the production build locally at `http://localhost:4173` for a final check.
+`npm run preview -- --port 4173 --strictPort` runs the production build locally for a final check.
 If you test OAuth against the preview URL, add `http://localhost:4173` to the allowed origins too.
 
 ---
