@@ -2,8 +2,7 @@
  * Backup, export, restore and migration.
  *
  * A single portable JSON document describes everything the user owns. That
- * document is what "Export data" downloads, what "Restore" consumes, and what
- * a future Google Sheets migration will read from and write to.
+ * document is what "Export data" downloads and what "Restore" consumes.
  */
 
 import { db, TABLES, type TableName } from "./db";

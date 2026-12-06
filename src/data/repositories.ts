@@ -2,8 +2,7 @@
  * Repository layer — the only place that talks to IndexedDB.
  *
  * UI components and hooks never touch Dexie tables directly, which keeps the
- * persistence concern isolated and makes a future Google Sheets adapter a
- * drop-in replacement behind the same vocabulary.
+ * persistence concern isolated behind one vocabulary.
  */
 
 import { db } from "./db";
@@ -469,15 +468,6 @@ export const settingsRepo = {
 
   async put(settings: AppSettings): Promise<void> {
     await db.settings.put(settings);
-  },
-
-  /**
-   * Sync metadata is not a user edit. Updating it must not bump `updatedAt`,
-   * otherwise every sync would make this device's settings look newer than the
-   * spreadsheet's copy and trigger an endless write loop.
-   */
-  async setLastSyncedAt(at: string): Promise<void> {
-    await db.settings.update("app", { lastSyncedAt: at });
   },
 };
 

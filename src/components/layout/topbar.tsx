@@ -2,7 +2,6 @@ import { useLocation } from "react-router-dom";
 import { Menu, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MonthSelector } from "./month-selector";
-import { SyncStatus } from "./sync-status";
 import { ThemeToggle } from "./theme-toggle";
 import { Brand } from "./sidebar";
 import { findNavItem } from "./nav-items";
@@ -38,7 +37,6 @@ export function Topbar({ onAddTransaction }: { onAddTransaction: () => void }) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <SyncStatus compact />
           <MonthSelector className="hidden sm:flex" />
           <Button size="sm" onClick={onAddTransaction} className="shrink-0">
             <Plus />

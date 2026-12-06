@@ -5,8 +5,7 @@ only copy that survives clearing site data, changing browsers, reinstalling the 
 or losing the device. This document explains every backup path and what happens when something
 goes wrong.
 
-There is no backend and no cloud storage requirement. Google Sheets sync remains optional and
-separate from these local backups.
+There is no backend and no cloud storage requirement. Everything here happens in the browser.
 
 ---
 

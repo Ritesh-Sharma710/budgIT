@@ -86,7 +86,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       {
         to: "/data",
-        label: "Google Sheets & Data",
+        label: "Data & Storage",
         shortLabel: "Data",
         icon: Database,
         description: "Storage, backup and import/export",

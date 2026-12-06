@@ -1,8 +1,8 @@
 /**
  * ID generation. Uses `crypto.randomUUID` when available (secure contexts and
  * modern browsers) and falls back to a timestamp + random suffix elsewhere.
- * IDs are stable and opaque on purpose — Google Sheets storage relies on IDs
- * rather than row numbers.
+ * IDs are stable and opaque on purpose so records keep their identity across
+ * backups, restores and CSV round-trips.
  */
 
 const FALLBACK_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";

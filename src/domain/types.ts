@@ -2,9 +2,7 @@
  * budgIT — typed domain model.
  *
  * These types are the single source of truth for the whole application. They are
- * deliberately storage-agnostic so that they can be persisted in IndexedDB
- * (local-first mode) or in Google Sheets (user-owned cloud mode) without
- * translation.
+ * deliberately storage-agnostic and are persisted locally in IndexedDB.
  *
  * Conventions
  * -----------
@@ -48,18 +46,6 @@ export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];
-
-export const STORAGE_MODES = ["local", "google-sheets"] as const;
-export type StorageMode = (typeof STORAGE_MODES)[number];
-
-export const SYNC_STATUSES = [
-  "idle",
-  "syncing",
-  "synced",
-  "error",
-  "offline",
-] as const;
-export type SyncStatus = (typeof SYNC_STATUSES)[number];
 
 /* -------------------------------------------------------------------------- */
 /* Core records                                                                */
@@ -232,7 +218,6 @@ export interface AppSettings {
   currency: string;
   locale: string;
   theme: Theme;
-  storageMode: StorageMode;
   /** Budget utilisation percentages that trigger a visual warning. */
   budgetThresholds: number[];
   /** When true, savings/investment contributions also count in the expense totals. */
@@ -244,8 +229,6 @@ export interface AppSettings {
   onboardingCompleted: boolean;
   approximateMonthlyIncome: number | null;
   dashboard: DashboardWidgetPref[];
-  /** Schema of the last successful cloud sync, for conflict handling later. */
-  lastSyncedAt?: ISODateTime | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   schemaVersion: number;
