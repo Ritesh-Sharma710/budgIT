@@ -5,6 +5,7 @@ import { seedCategories } from "./defaults";
 import { db } from "./db";
 import {
   clearAll,
+  computeBackupDigest,
   countsByTable,
   exportAll,
   importAll,
@@ -77,6 +78,8 @@ describe("exportAll", () => {
 
     expect(payload.app).toBe("budgIT");
     expect(payload.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(payload.integrity?.algorithm).toBe("fnv1a-64");
+    expect(payload.integrity?.digest).toHaveLength(16);
     expect(Object.keys(payload.data)).toHaveLength(9);
     expect(payload.counts.transactions).toBe(2);
     expect(payload.counts.categories).toBe(0);
@@ -226,6 +229,66 @@ describe("importAll", () => {
     expect(await db.transactions.count()).toBe(1);
     expect(await db.transactions.get("tx_old")).toBeUndefined();
     expect(await db.transactions.get("tx_new")).toBeDefined();
+  });
+});
+
+describe("integrity checks", () => {
+  it("accepts a matching checksum and rejects a modified file", () => {
+    const payload = makePayload({ transactions: [makeTransaction()] });
+    const withIntegrity = {
+      ...payload,
+      integrity: {
+        algorithm: "fnv1a-64" as const,
+        digest: computeBackupDigest({ schemaVersion: payload.schemaVersion, data: payload.data }),
+      },
+    };
+
+    expect(validateBackup(withIntegrity).ok).toBe(true);
+
+    const tampered = {
+      ...withIntegrity,
+      data: {
+        ...withIntegrity.data,
+        transactions: [makeTransaction({ description: "Changed after export" })],
+      },
+    };
+    const result = validateBackup(tampered);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toMatch(/integrity/i);
+  });
+
+  it("warns when an older backup has no checksum", () => {
+    const result = validateBackup(makePayload());
+    expect(result.warnings.join(" ")).toMatch(/integrity checksum/i);
+  });
+});
+
+describe("duplicate handling", () => {
+  it("detects and skips duplicates on merge", async () => {
+    await db.transactions.put(
+      makeTransaction({ id: "tx_local", dedupeHash: "same-signature" }),
+    );
+    const incoming = makeTransaction({ id: "tx_backup", dedupeHash: "same-signature" });
+
+    const preview = await previewImport(makePayload({ transactions: [incoming] }));
+    expect(preview.duplicateRecords).toBe(1);
+
+    const result = await importAll(makePayload({ transactions: [incoming] }), "merge");
+    expect(result.skippedDuplicates).toBe(1);
+    expect(await db.transactions.count()).toBe(1);
+    expect(await db.transactions.get("tx_backup")).toBeUndefined();
+  });
+
+  it("keeps duplicate records exactly as backed up on replace", async () => {
+    await db.transactions.put(
+      makeTransaction({ id: "tx_local", dedupeHash: "same-signature" }),
+    );
+    const incoming = makeTransaction({ id: "tx_backup", dedupeHash: "same-signature" });
+
+    const result = await importAll(makePayload({ transactions: [incoming] }), "replace");
+    expect(result.skippedDuplicates).toBe(0);
+    expect(await db.transactions.count()).toBe(1);
+    expect(await db.transactions.get("tx_backup")).toBeDefined();
   });
 });
 

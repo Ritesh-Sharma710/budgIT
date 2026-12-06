@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Archive,
   CreditCard,
+  DatabaseBackup,
   LayoutDashboard,
   Pencil,
   Plus,
@@ -14,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { BackupRecoveryPanel } from "@/components/settings/backup-recovery-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,6 +117,8 @@ export function SettingsPage() {
   const categories = useCategories(true);
   const paymentMethods = usePaymentMethods();
   const recurring = useRecurring();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => searchParams.get("tab") ?? "general");
 
   const [showArchived, setShowArchived] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
@@ -275,7 +279,16 @@ export function SettingsPage() {
         description="Currency, categories, payment methods and preferences — all stored on this device."
       />
 
-      <Tabs defaultValue="general">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          setTab(value);
+          const next = new URLSearchParams(searchParams);
+          if (value === "general") next.delete("tab");
+          else next.set("tab", value);
+          setSearchParams(next, { replace: true });
+        }}
+      >
         <TabsList className="sm:w-auto">
           <TabsTrigger value="general">
             <Settings2 className="size-4" />
@@ -292,6 +305,10 @@ export function SettingsPage() {
           <TabsTrigger value="recurring">
             <Repeat className="size-4" />
             Recurring
+          </TabsTrigger>
+          <TabsTrigger value="backup">
+            <DatabaseBackup className="size-4" />
+            Backup
           </TabsTrigger>
           <TabsTrigger value="dashboard">
             <LayoutDashboard className="size-4" />
@@ -642,6 +659,11 @@ export function SettingsPage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* ------------------------------- Backup ------------------------------- */}
+        <TabsContent value="backup" className="space-y-5">
+          <BackupRecoveryPanel />
         </TabsContent>
 
         {/* ------------------------------ Dashboard ----------------------------- */}

@@ -22,7 +22,7 @@ on your data.
 | 2 | Financial data model, calculation rules, storage abstraction | ✅ |
 | 3 | Responsive dashboard, navigation, transactions, budgets, savings goals | ✅ |
 | 4 | Interactive charts, monthly & annual reports | ✅ |
-| 5 | Local persistence hardening, import/export, backup/restore | ✅ previewed backup restore, CSV dedupe, offline shell |
+| 5 | Local persistence hardening, import/export, backup/restore | ✅ previewed restore, automatic folder backups, AES-256-GCM, Excel export, CSV dedupe, offline shell |
 | 6 | Google OAuth + Google Sheets sync | ✅ user-owned Sheets mirror, migration preview, conflict handling |
 | 7 | Testing, accessibility, responsive polish, deployment docs | ✅ |
 
@@ -77,6 +77,23 @@ origins, spreadsheet schema, sync/conflict rules, privacy details and hosting ch
 
 ---
 
+## Backup, recovery & encryption
+
+Open **Settings → Backup** for the full workflow:
+
+- complete JSON backups with schema version, timestamp and an integrity checksum;
+- optional **AES-256-GCM** encryption with PBKDF2-SHA-256, a fresh salt and a unique 96-bit IV per
+  file — passwords and derived keys are never stored;
+- automatic backups to a folder you choose with the File System Access API, plus a download
+  fallback, redundancy checks and clear failure reporting;
+- previewed restore with merge or replace, duplicate detection and conflict reporting;
+- monthly and yearly **Excel** exports with transaction and category breakdowns.
+
+See **[docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md)** for the full workflow, browser
+permission behaviour, wrong-password and corruption handling, and troubleshooting.
+
+---
+
 ## Architecture
 
 ```
@@ -91,13 +108,18 @@ src/
 │   ├── date.ts        # Timezone-safe calendar + month arithmetic
 │   ├── money.ts       # Rounding, currency formatting (₹), safe maths
 │   ├── id.ts          # Stable, opaque ID generation
-│   ├── download.ts    # Blob download helper for backups/CSV
+│   ├── checksum.ts    # Deterministic backup integrity digest
+│   ├── download.ts    # Blob download helper for backups/CSV/Excel
+│   ├── fs-access.ts   # File System Access API + folder-handle storage
 │   ├── prefs.ts       # Tiny localStorage preferences (never financial data)
 │   └── utils.ts       # cn(), misc
 ├── data/              # Persistence — the only layer that touches storage
 │   ├── db.ts          # Dexie / IndexedDB schema
 │   ├── repositories.ts# Typed CRUD per entity
 │   ├── backup.ts      # Export / validate / preview / import / erase
+│   ├── backup-crypto.ts# AES-256-GCM encrypted backup envelope
+│   ├── auto-backup.ts # Scheduled / change-triggered local backups
+│   ├── xlsx.ts        # Dependency-free Excel workbook export
 │   ├── csv.ts         # Pure CSV parse & serialise
 │   ├── csv-import.ts  # DB-aware preview, dedupe and atomic CSV writes
 │   ├── table-meta.ts  # Human labels for backup tables

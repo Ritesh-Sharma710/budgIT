@@ -14,6 +14,7 @@ import { SettingsPage } from "@/pages/settings";
 import { NotFoundPage } from "@/pages/not-found";
 import { useBootstrap } from "@/state/bootstrap";
 import { startSyncWatcher } from "@/google/service";
+import { startAutoBackupWatcher } from "@/data/auto-backup";
 import { useThemeEffect } from "@/hooks/use-theme";
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
   useBootstrap();
 
   useEffect(() => startSyncWatcher(), []);
+  useEffect(() => startAutoBackupWatcher(), []);
 
   return (
     <TooltipProvider delayDuration={250}>

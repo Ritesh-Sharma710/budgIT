@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Database, HardDriveDownload } from "lucide-react";
+import { AlertTriangle, Database, HardDriveDownload, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogBody,
@@ -25,6 +27,11 @@ import {
 } from "@/data/backup";
 import { TABLE_LABELS } from "@/data/table-meta";
 import type { TableName } from "@/data/db";
+import {
+  decryptBackup,
+  isEncryptedBackup,
+  type EncryptedBackupEnvelope,
+} from "@/data/backup-crypto";
 import { formatDateTime, todayISO } from "@/lib/date";
 import { downloadText } from "@/lib/download";
 import { LAST_BACKUP_KEY, writePref } from "@/lib/prefs";
@@ -41,6 +48,8 @@ export interface JsonRestoreDialogProps {
 type LoadState =
   | { status: "idle" }
   | { status: "loading" }
+  | { status: "encrypted"; envelope: EncryptedBackupEnvelope; error?: string }
+  | { status: "decrypting"; envelope: EncryptedBackupEnvelope }
   | { status: "error"; errors: string[]; warnings: string[] }
   | { status: "ready"; payload: BackupPayload; preview: ImportPreview; warnings: string[] };
 
@@ -57,11 +66,13 @@ export function JsonRestoreDialog({
   const [strategy, setStrategy] = useState<ImportStrategy>("merge");
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setStrategy("merge");
     setReplaceConfirmed(false);
+    setPassword("");
 
     if (!content) {
       setState({ status: "idle" });
@@ -74,6 +85,10 @@ export function JsonRestoreDialog({
     void (async () => {
       try {
         const raw: unknown = JSON.parse(content);
+        if (isEncryptedBackup(raw)) {
+          if (!cancelled) setState({ status: "encrypted", envelope: raw });
+          return;
+        }
         const validation = validateBackup(raw);
         if (!validation.ok || !validation.payload) {
           if (!cancelled) {
@@ -125,16 +140,37 @@ export function JsonRestoreDialog({
     }
   };
 
+  const handleDecrypt = async () => {
+    if (state.status !== "encrypted") return;
+    const envelope = state.envelope;
+    setState({ status: "decrypting", envelope });
+    try {
+      const payload = await decryptBackup(envelope, password);
+      const preview = await previewImport(payload);
+      setState({ status: "ready", payload, preview, warnings: [] });
+    } catch (error) {
+      setState({
+        status: "encrypted",
+        envelope,
+        error: error instanceof Error ? error.message : "Could not decrypt the backup.",
+      });
+    }
+  };
+
   const handleConfirm = async () => {
     if (state.status !== "ready") return;
     setBusy(true);
     try {
       const result = await importAll(state.payload, strategy);
       const total = Object.values(result.imported).reduce((sum, value) => sum + (value ?? 0), 0);
+      const duplicateNote =
+        result.skippedDuplicates > 0
+          ? ` Skipped ${result.skippedDuplicates} duplicate transaction(s).`
+          : "";
       toast.success(
         strategy === "replace"
           ? `Replaced local data with ${total} record(s) from the backup.`
-          : `Merged ${total} record(s) from the backup.`,
+          : `Merged ${total} record(s) from the backup.${duplicateNote}`,
       );
       onRestored();
       onOpenChange(false);
@@ -170,6 +206,47 @@ export function JsonRestoreDialog({
             <p className="text-sm text-muted-foreground">No file selected yet.</p>
           ) : null}
 
+          {state.status === "encrypted" || state.status === "decrypting" ? (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-lg border border-info/30 bg-info/5 p-4">
+                <Lock className="mt-0.5 size-5 shrink-0 text-info" />
+                <div className="space-y-1 text-sm">
+                  <p className="font-medium text-foreground">This backup is encrypted</p>
+                  <p className="text-muted-foreground">
+                    Enter the password used when the file was created. The password stays in this
+                    browser and is never stored. If you lose it, the backup cannot be recovered.
+                  </p>
+                </div>
+              </div>
+
+              {state.status === "encrypted" && state.error ? (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                  {state.error}
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="backup-password">Backup password</Label>
+                <Input
+                  id="backup-password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && password) void handleDecrypt();
+                  }}
+                  autoFocus
+                  disabled={state.status === "decrypting"}
+                  autoComplete="current-password"
+                />
+              </div>
+
+              {state.status === "decrypting" ? (
+                <p className="text-sm text-muted-foreground">Decrypting and verifying…</p>
+              ) : null}
+            </div>
+          ) : null}
+
           {state.status === "error" ? (
             <div className="space-y-3">
               <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
@@ -194,6 +271,9 @@ export function JsonRestoreDialog({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="success">{state.preview.newRecords} new</Badge>
                 <Badge variant="info">{state.preview.updatedRecords} existing</Badge>
+                {state.preview.duplicateRecords > 0 ? (
+                  <Badge variant="warning">{state.preview.duplicateRecords} duplicate(s)</Badge>
+                ) : null}
                 {state.preview.conflicts.length > 0 ? (
                   <Badge variant="warning">{state.preview.conflicts.length} conflict(s)</Badge>
                 ) : null}
@@ -284,14 +364,24 @@ export function JsonRestoreDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            variant={strategy === "replace" ? "destructive" : "default"}
-            onClick={handleConfirm}
-            disabled={!canConfirm}
-          >
-            {busy ? "Restoring…" : strategy === "replace" ? "Replace all data" : "Merge into this device"}
-          </Button>
+          {state.status === "encrypted" || state.status === "decrypting" ? (
+            <Button
+              type="button"
+              onClick={() => void handleDecrypt()}
+              disabled={!password || state.status === "decrypting"}
+            >
+              {state.status === "decrypting" ? "Decrypting…" : "Decrypt & preview"}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={strategy === "replace" ? "destructive" : "default"}
+              onClick={handleConfirm}
+              disabled={!canConfirm}
+            >
+              {busy ? "Restoring…" : strategy === "replace" ? "Replace all data" : "Merge into this device"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

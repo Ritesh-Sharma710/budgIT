@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
 import {
@@ -363,6 +364,11 @@ export function DataPage() {
               You will see exactly what is new, what already exists, and what conflicts before
               choosing to merge or replace.
             </p>
+            <Button variant="ghost" size="sm" className="w-full" asChild>
+              <Link to="/settings?tab=backup">
+                Encrypted backups, automatic backups &amp; Excel export
+              </Link>
+            </Button>
           </CardContent>
         </Card>
 

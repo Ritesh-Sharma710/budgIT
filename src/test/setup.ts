@@ -1,5 +1,15 @@
 import "fake-indexeddb/auto";
 import "@testing-library/jest-dom/vitest";
+import { webcrypto } from "node:crypto";
+
+// jsdom does not implement SubtleCrypto. Use Node's Web Crypto implementation
+// so encryption tests exercise the same API the browser uses.
+if (typeof globalThis.crypto === "undefined" || !globalThis.crypto.subtle) {
+  Object.defineProperty(globalThis, "crypto", {
+    value: webcrypto,
+    configurable: true,
+  });
+}
 
 // Charts (Recharts) rely on ResizeObserver, which jsdom does not implement.
 class ResizeObserverStub {
